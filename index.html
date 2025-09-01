@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Typing Checklist Game</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --panel: #141a2f;
+      --accent: #6ee7b7;
+      --accent-2: #60a5fa;
+      --text: #e5e7eb;
+      --muted: #94a3b8;
+      --danger: #fca5a5;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, Inter, Arial, sans-serif;
+      background: radial-gradient(1200px 800px at 80% -10%, #14203b 0%, var(--bg) 60%);
+      color: var(--text);
+    }
+    .container { max-width: 980px; margin: 28px auto; padding: 0 16px; }
+    .title { font-weight: 800; letter-spacing: 0.3px; font-size: 28px; margin: 0 0 12px; }
+    .subtitle { color: var(--muted); margin-top: 0; }
+    .grid { display: grid; gap: 14px; grid-template-columns: 1fr; }
+    @media (min-width: 880px) { .grid { grid-template-columns: 1.2fr 1fr; } }
+    .card { background: linear-gradient(180deg, rgba(255,255,255,0.04), rgba(255,255,255,0.02)); border: 1px solid rgba(255,255,255,0.08); border-radius: 16px; box-shadow: 0 10px 30px rgba(0,0,0,0.25); }
+    .card h3 { margin: 0 0 10px; font-size: 16px; color: var(--muted); font-weight: 700; text-transform: uppercase; letter-spacing: 0.8px; }
+    .card .content { padding: 16px; }
+    textarea, input[type="text"] {
+      width: 100%; background: #0f1427; color: var(--text); border: 1px solid rgba(255,255,255,0.09);
+      border-radius: 10px; padding: 12px 14px; outline: none; font-size: 15px; transition: border-color 0.2s, box-shadow 0.2s;
+    }
+    textarea:focus, input[type="text"]:focus { border-color: var(--accent-2); box-shadow: 0 0 0 3px rgba(96,165,250,0.25); }
+    textarea { min-height: 120px; resize: vertical; }
+    .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    button {
+      background: linear-gradient(180deg, var(--accent-2), #3b82f6);
+      color: #061022; border: none; padding: 10px 14px; border-radius: 12px; font-weight: 800; letter-spacing: 0.2px; cursor: pointer;
+      transition: transform 0.05s ease, filter 0.2s ease;
+    }
+    button:hover { filter: brightness(1.05); }
+    button:active { transform: translateY(1px); }
+    button.secondary { background: linear-gradient(180deg, #94a3b8, #64748b); color: #0b1020; }
+    button.ghost { background: transparent; color: var(--muted); border: 1px dashed rgba(148,163,184,0.35); }
+    .words-list { display: grid; grid-template-columns: 1fr; gap: 10px; max-height: 360px; overflow: auto; padding-right: 4px; }
+    .word-item { display: flex; gap: 10px; align-items: center; padding: 10px; border-radius: 12px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06); }
+    .word-item.checked { background: rgba(110,231,183,0.08); border-color: rgba(110,231,183,0.35); }
+    .word-item input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--accent); }
+    .word-text { font-weight: 700; letter-spacing: 0.2px; }
+    .hint { color: var(--muted); font-size: 13px; }
+    .stats { display: flex; gap: 10px; flex-wrap: wrap; }
+    .badge { background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); border-radius: 999px; padding: 8px 12px; font-weight: 700; font-size: 13px; }
+    .badge.good { background: rgba(110,231,183,0.09); border-color: rgba(110,231,183,0.35); color: #bbf7d0; }
+    .badge.warn { background: rgba(250,204,21,0.09); border-color: rgba(250,204,21,0.35); color: #fde68a; }
+    .divider { height: 1px; background: rgba(255,255,255,0.08); margin: 10px 0; }
+    .small { font-size: 12px; color: var(--muted); }
+    .kbd { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.12); padding: 2px 6px; border-radius: 6px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1 class="title">Typing Checklist Game</h1>
+    <p class="subtitle">Enter a custom word list, then type to auto‑check each word. Debounce + throttle included.</p>
+
+    <div class="grid">
+      <!-- Setup -->
+      <div class="card">
+        <div class="content">
+          <h3>1) Enter words</h3>
+          <p class="hint">Type words separated by commas, spaces, or new lines. Duplicates are removed automatically.</p>
+          <textarea id="wordsInput" placeholder="e.g. apple, banana, cherry or one per line"></textarea>
+          <div class="row" style="margin-top:10px;">
+            <button id="startBtn" title="Start the game">Start</button>
+            <button id="resetBtn" class="secondary" title="Reset everything">Reset</button>
+            <span class="small">Tip: Press <span class="kbd">Enter</span> or <span class="kbd">Space</span> to submit a typed word.</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Game panel -->
+      <div class="card">
+        <div class="content">
+          <h3>2) Type here</h3>
+          <input id="typeBox" type="text" placeholder="Start the game, then type a word…" disabled />
+          <div class="divider"></div>
+          <div class="stats">
+            <span id="progress" class="badge">0 / 0 checked</span>
+            <span id="speed" class="badge warn" title="Updated with throttle">0 keys / min</span>
+            <span id="status" class="badge">Ready</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Checklist -->
+      <div class="card" style="grid-column: 1 / -1;">
+        <div class="content">
+          <h3>3) Your word checklist</h3>
+          <div id="wordsList" class="words-list" aria-live="polite"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // --- Utilities: Debounce & Throttle ---
+    function debounce(fn, delay = 200) {
+      let t = null;
+      return function (...args) {
+        clearTimeout(t);
+        t = setTimeout(() => fn.apply(this, args), delay);
+      };
+    }
+
+    function throttle(fn, limit = 300) {
+      let inThrottle = false;
+      let lastArgs = null;
+      return function (...args) {
+        if (!inThrottle) {
+          fn.apply(this, args);
+          inThrottle = true;
+          setTimeout(() => {
+            inThrottle = false;
+            if (lastArgs) {
+              fn.apply(this, lastArgs);
+              lastArgs = null;
+            }
+          }, limit);
+        } else {
+          lastArgs = args;
+        }
+      };
+    }
+
+    // --- Elements ---
+    const wordsInput = document.getElementById('wordsInput');
+    const startBtn = document.getElementById('startBtn');
+    const resetBtn = document.getElementById('resetBtn');
+    const typeBox = document.getElementById('typeBox');
+    const wordsList = document.getElementById('wordsList');
+    const progressEl = document.getElementById('progress');
+    const statusEl = document.getElementById('status');
+    const speedEl = document.getElementById('speed');
+
+    // --- State ---
+    let words = [];               // array of unique words
+    let checked = new Set();      // words that were checked
+    let keyCount = 0;             // keys pressed (for simple speed stat)
+    let gameActive = false;
+
+    // --- Helpers ---
+    function parseWords(raw) {
+      // Split by commas, newlines, tabs, and spaces; remove empties and trim
+      const arr = raw
+        .split(/[\s,]+/)
+        .map(w => w.trim())
+        .filter(Boolean);
+      // De-duplicate case-insensitively but preserve original case of first appearance
+      const seen = new Map();
+      arr.forEach(w => {
+        const key = w.toLowerCase();
+        if (!seen.has(key)) seen.set(key, w);
+      });
+      return Array.from(seen.values());
+    }
+
+    function renderList() {
+      wordsList.innerHTML = '';
+      const frag = document.createDocumentFragment();
+      words.forEach(w => {
+        const item = document.createElement('div');
+        item.className = 'word-item';
+        item.dataset.word = w.toLowerCase();
+
+        const cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.disabled = true; // auto-managed by typing
+        cb.ariaLabel = `Mark ${w}`;
+
+        const label = document.createElement('span');
+        label.className = 'word-text';
+        label.textContent = w;
+
+        item.appendChild(cb);
+        item.appendChild(label);
+        frag.appendChild(item);
+      });
+      wordsList.appendChild(frag);
+      updateProgress();
+    }
+
+    function updateProgress() {
+      progressEl.textContent = `${checked.size} / ${words.length} checked`;
+      if (checked.size === words.length && words.length > 0) {
+        statusEl.textContent = 'All done!';
+        statusEl.classList.add('good');
+        gameActive = false;
+        typeBox.disabled = true;
+      }
+    }
+
+    const updateSpeed = throttle(() => {
+      // simple keys per minute metric (not precise WPM)
+      speedEl.textContent = `${keyCount} keys / min`;
+      keyCount = 0; // reset after display
+    }, 1000);
+
+    function checkAndMark(wordRaw) {
+      const word = wordRaw.trim().toLowerCase();
+      if (!word) return false;
+      // find matching unchecked item
+      const items = Array.from(wordsList.children);
+      for (const el of items) {
+        const target = el.dataset.word;
+        const cb = el.querySelector('input[type="checkbox"]');
+        if (target === word && !cb.checked) {
+          cb.checked = true;
+          el.classList.add('checked');
+          checked.add(target);
+          updateProgress();
+          return true;
+        }
+      }
+      return false;
+    }
+
+    const debouncedMatch = debounce(() => {
+      const attempt = typeBox.value;
+      // Auto-submit when exact match exists (case-insensitive)
+      const matched = checkAndMark(attempt);
+      if (matched) {
+        statusEl.textContent = `✔ Checked: "${attempt.trim()}"`;
+        typeBox.value = '';
+      }
+    }, 150);
+
+    // --- Events ---
+    startBtn.addEventListener('click', () => {
+      const parsed = parseWords(wordsInput.value);
+      if (!parsed.length) {
+        statusEl.textContent = 'Enter some words first.';
+        return;
+      }
+      words = parsed;
+      checked.clear();
+      keyCount = 0;
+      gameActive = true;
+      renderList();
+      statusEl.textContent = 'Game started — type a word!';
+      typeBox.disabled = false;
+      typeBox.value = '';
+      typeBox.focus();
+    });
+
+    resetBtn.addEventListener('click', () => {
+      words = [];
+      checked.clear();
+      wordsInput.value = '';
+      typeBox.value = '';
+      typeBox.disabled = true;
+      wordsList.innerHTML = '';
+      progressEl.textContent = '0 / 0 checked';
+      speedEl.textContent = '0 keys / min';
+      statusEl.textContent = 'Reset complete';
+      gameActive = false;
+    });
+
+    typeBox.addEventListener('input', () => {
+      if (!gameActive) return;
+      keyCount++;
+      updateSpeed();
+      debouncedMatch();
+    });
+
+    typeBox.addEventListener('keydown', (e) => {
+      if (!gameActive) return;
+      if (e.key === 'Enter' || e.key === ' ') {
+        const attempt = typeBox.value.trim();
+        if (attempt.length) {
+          const matched = checkAndMark(attempt);
+          statusEl.textContent = matched ? `✔ Checked: "${attempt}"` : `✗ Not in list: "${attempt}"`;
+          typeBox.value = '';
+          e.preventDefault();
+        }
+      }
+    });
+
+    // Accessibility: allow clicking list items to focus type box
+    wordsList.addEventListener('click', () => typeBox.focus());
+  </script>
+</body>
+</html>
